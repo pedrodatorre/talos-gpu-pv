@@ -1,0 +1,9 @@
+version: v1alpha1
+metadata:
+  name: talos-gpu-pv
+  version: "0.1.0-alpha.1"
+  author: talos-gpu-pv contributors
+  description: Hyper-V GPU-PV dxgkrnl for 6.18.70-talos amd64
+  compatibility:
+    talos:
+      version: "= v1.14.9"

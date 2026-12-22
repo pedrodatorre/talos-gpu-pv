@@ -1,0 +1,14 @@
+{
+ "ociVersion":"1.0.2",
+ "root":{"path":"rootfs"},
+ "process":{"terminal":false,"user":{"uid":0,"gid":0},
+ "args":["/bin/bash","/test.sh"],"cwd":"/",
+ "env":["HOME=/root","PATH=/usr/local/bin:/usr/bin:/bin","LD_LIBRARY_PATH=/usr/lib/wsl/lib","VK_DRIVER_FILES=/usr/lib/wsl/lib/dzn.json","OLLAMA_VULKAN=1","OLLAMA_HOST=127.0.0.1:11434","OLLAMA_MODELS=/models","OLLAMA_CONTEXT_LENGTH=1024","OLLAMA_DEBUG=1"]},
+ "mounts":[
+ {"destination":"/proc","type":"proc","source":"proc"},
+ {"destination":"/dev","type":"tmpfs","source":"tmpfs"},
+ {"destination":"/dev/dxg","type":"bind","source":"/dev/dxg","options":["bind"]},
+ {"destination":"/sys","type":"bind","source":"/sys","options":["rbind","ro"]},
+ {"destination":"/models","type":"bind","source":"/lab/models","options":["bind"]}],
+ "linux":{"namespaces":[{"type":"mount"},{"type":"pid"},{"type":"ipc"},{"type":"uts"}]}
+}
