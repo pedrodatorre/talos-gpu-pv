@@ -54,10 +54,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker load -i out/installer-amd64.tar
-          config=$(tar -xOf out/installer-amd64.tar manifest.json | jq -r '.[0].Config')
-          id=$(tar -xOf out/installer-amd64.tar "$config" | sha256sum | cut -d" " -f1)
-          docker tag "sha256:$id" "$IMAGE"
-          docker push "$IMAGE"
-          docker buildx imagetools inspect "$IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y skopeo
+          fi
+          export REGISTRY_AUTH_FILE="$RUNNER_TEMP/registry-auth.json"
+          trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
+          echo "$GH_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          skopeo copy --retry-times 3 docker-archive:out/installer-amd64.tar "docker://$IMAGE"
+          digest=$(skopeo inspect --format '{{.Digest}}' "docker://$IMAGE")
+          echo "Published $IMAGE@$digest" | tee -a "$GITHUB_STEP_SUMMARY"
