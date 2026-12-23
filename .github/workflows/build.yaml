@@ -1,4 +1,4 @@
-name: Installer
+name: Extension
 on:
   push:
     branches: [main]
@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 jobs:
-  installer:
+  extension:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -32,7 +32,7 @@ jobs:
             version=$(gh api repos/siderolabs/talos/releases/latest --jq .tag_name)
           fi
           [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          image="ghcr.io/${GITHUB_REPOSITORY,,}-installer:$version"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$version"
           echo "TALOS_VERSION=$version" >> "$GITHUB_ENV"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
           if [[ $GITHUB_EVENT_NAME == schedule ]] && docker manifest inspect "$image" >/dev/null 2>&1; then
@@ -49,7 +49,7 @@ jobs:
           persist-credentials: false
       - run: make build
         if: steps.release.outputs.skip != 'true'
-      - name: Publish verified installer
+      - name: Publish verified extension
         if: steps.release.outputs.skip != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,6 +61,6 @@ jobs:
           export REGISTRY_AUTH_FILE="$RUNNER_TEMP/registry-auth.json"
           trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
           echo "$GH_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
-          skopeo copy --retry-times 3 docker-archive:out/installer-amd64.tar "docker://$IMAGE"
+          skopeo copy --retry-times 3 --preserve-digests oci-archive:out/talos-gpu-pv.tar "docker://$IMAGE"
           digest=$(skopeo inspect --format '{{.Digest}}' "docker://$IMAGE")
           echo "Published $IMAGE@$digest" | tee -a "$GITHUB_STEP_SUMMARY"

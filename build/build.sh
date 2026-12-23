@@ -61,7 +61,7 @@ python3 "$repo/build/symbols.py" > "$k/Module.symvers"
 make -C "$k" LLVM=1 KCFLAGS="-ffile-prefix-map=$work=/build" M="$work/src" -j8 modules
 modinfo src/dxgkrnl.ko
 
-# Package the driver and generate the installer.
+# Package the driver and verify the extension.
 ko=src/dxgkrnl.ko
 ref=usr/lib/modules/${linux}-talos/kernel/drivers/net/hyperv/hv_netvsc.ko
 test "$(modinfo -F vermagic "$ko")" = "$(modinfo -F vermagic "$ref")"
@@ -79,51 +79,9 @@ umoci init --layout "$stage.oci"
 umoci new --image "$stage.oci:lab"
 umoci raw add-layer --image "$stage.oci:lab" "$stage.tar"
 umoci config --image "$stage.oci:lab" --config.label org.opencontainers.image.source=https://github.com/pedrodatorre/talos-gpu-pv
-skopeo copy docker://ghcr.io/siderolabs/installer-base:$talos oci:base:stable
-# Talos selects local OCI layouts by descriptor platform, including installer-base.
-python3 - "$stage.oci/index.json" base/index.json <<'PY'
-import json
-import sys
-from pathlib import Path
-for path in map(Path, sys.argv[1:]):
-    index = json.loads(path.read_text())
-    entry, = index["manifests"]
-    entry["platform"] = {"os": "linux", "architecture": "amd64"}
-    path.write_text(json.dumps(index))
-PY
-if [[ ! -d tool/rootfs ]]; then
- skopeo copy docker://ghcr.io/siderolabs/imager:$talos oci:imager:stable
- umoci unpack --rootless --image imager:stable tool
-fi
-root=tool/rootfs
-cmp boot/vmlinuz "$root/usr/install/amd64/vmlinuz"
-mkdir -p "$root/out" "$root/tmp" "$root/extension"
-cp -R "$stage.oci/." "$root/extension/"
-cp -R base "$root/installer-base"
-: > "$root/dev/null"
-sed "s/@TALOS@/$talos/g" "$repo/build/installer.yaml" > installer.yaml
-chroot "$root" /usr/bin/imager - < installer.yaml
-cp "$root/out/installer-amd64.tar" "$repo/out/"
-cd "$repo"
-skopeo copy docker-archive:out/installer-amd64.tar oci:"$work/installer":test
-umoci unpack --rootless --image "$work/installer:test" "$work/installed"
-uki="$work/installed/rootfs/usr/install/amd64/vmlinuz.efi"
-chmod u+r "$uki"
-cd "$work/tool/rootfs"
-check=$(mktemp -d tmp/verify.XXXXXXXX)
-verify_boot() {
-  cmp "$check/kernel" ../../boot/vmlinuz
-  base=usr/install/amd64/initramfs.xz
-  bytes=$(stat -c%s "$base")
-  cmp -n "$bytes" "$base" "$check/initramfs"
-  tail -c "+$((bytes+1))" "$check/initramfs" | zstd -dc > "$check/extensions.cpio"
-  cpio -it < "$check/extensions.cpio" | sort > "$check/files"
-  printf '%s\n' 0.sqsh extensions.yaml modules.dep.sqsh | diff - "$check/files"
-  cpio -i --to-stdout 0.sqsh < "$check/extensions.cpio" > "$check/ext.sqsh"
-  chroot . /usr/bin/unsquashfs -cat "/$check/ext.sqsh" usr/lib/modules/${linux}-talos/extras/dxgkrnl.ko | cmp - "$repo/out/dxgkrnl.ko"
-}
-objcopy --dump-section .linux="$check/kernel" --dump-section .initrd="$check/initramfs" \
-  --dump-section .cmdline="$check/cmdline" "$uki" "$check/copy.efi"
-test "$(strings "$check/cmdline" | tr ' ' '\n' | grep '^module.sig_enforce=')" = module.sig_enforce=0
-verify_boot
-echo "Verified stock kernel, original initramfs prefix and extension module in installer."
+skopeo copy --preserve-digests "oci:$stage.oci:lab" "oci-archive:$repo/out/talos-gpu-pv.tar:extension"
+skopeo copy "oci-archive:$repo/out/talos-gpu-pv.tar" oci:check:extension
+umoci unpack --rootless --image check:extension verified
+cmp "$stage/manifest.yaml" verified/rootfs/manifest.yaml
+cmp "$ko" "verified/rootfs/rootfs/usr/lib/modules/${linux}-talos/extras/dxgkrnl.ko"
+test "$(find verified/rootfs -type f | wc -l)" = 2
