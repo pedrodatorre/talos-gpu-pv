@@ -1,0 +1,17 @@
+.cache/
+out/
+*.vhd*
+*.iso
+*.ko
+*.tar*
+*.tgz
+*.pem
+*.key
+*.log
+*.env
+.env*
+talosconfig
+kubeconfig*
+controlplane.yaml
+worker.yaml
+*.so*

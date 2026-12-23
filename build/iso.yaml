@@ -1,0 +1,24 @@
+arch: amd64
+platform: metal
+secureboot: false
+version: v1.14.9
+customization:
+  extraKernelArgs:
+    - "-module.sig_enforce"
+    - "module.sig_enforce=0"
+input:
+  kernel:
+    path: /usr/install/amd64/vmlinuz
+  initramfs:
+    path: /usr/install/amd64/initramfs.xz
+  sdStub:
+    path: /usr/install/amd64/systemd-stub.efi
+  sdBoot:
+    path: /usr/install/amd64/systemd-boot.efi
+  systemExtensions:
+    - ociPath: /extension
+output:
+  kind: iso
+  isoOptions:
+    bootloader: dual-boot
+  outFormat: raw
