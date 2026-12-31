@@ -1,0 +1,21 @@
+name: gpu-pv
+container:
+  entrypoint: /installer
+  mounts:
+    - source: /var/lib/gpu-pv
+      destination: /data
+      type: bind
+      options: [bind, rw]
+    - source: /etc/ssl/certs
+      destination: /etc/ssl/certs
+      type: bind
+      options: [bind, ro]
+    - source: /etc/resolv.conf
+      destination: /etc/resolv.conf
+      type: bind
+      options: [bind, ro]
+depends:
+  - path: /var/lib
+  - network: [etcfiles]
+restart: untilSuccess
+logToConsole: true
